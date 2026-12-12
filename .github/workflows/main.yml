@@ -1,0 +1,46 @@
+name: Build macOS DMG (Apple Silicon)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build TinyASR Rust FFI & macOS DMG
+        run: |
+          chmod +x build_dmg.sh build_dmg.command native/build_tinyasr_bridge.sh
+          sed -i '' 's/^open /true # open /' build_dmg.sh
+          ./build_dmg.sh
+
+      - name: Prepare DMG filename
+        run: |
+          VERSION="${GITHUB_REF_NAME:-main}"
+          cp dist/TinyASR-Dictate-Native.dmg "dist/TinyASR-Dictate-${VERSION}-arm64.dmg"
+          ls -lh dist/
+
+      - name: Upload DMG as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TinyASR-Dictate-macOS-arm64
+          path: dist/TinyASR-Dictate-*-arm64.dmg
+
+      - name: Publish DMG to GitHub Release (on version tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/TinyASR-Dictate-*-arm64.dmg
+          generate_release_notes: true
